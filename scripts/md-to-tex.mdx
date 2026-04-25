@@ -1,0 +1,147 @@
+---
+title: "md-to-tex: Convert Markdown to LaTeX with pandoc"
+description: "Reference for md-to-tex.sh: convert Markdown files or directories to LaTeX using pandoc. Covers flags, usage examples, and download commands."
+---
+
+`md-to-tex.sh` converts a Markdown file or an entire directory of Markdown files into LaTeX using pandoc. It handles both single-file and batch workflows: when you point it at a directory it walks the tree and converts every `.md` file in place, and when you point it at a single file it lets you choose a custom output filename.
+
+## Details
+
+| Field | Value |
+|---|---|
+| Version | `1.0.0` |
+| Category | `convert` |
+| Language | `sh` |
+| Platforms | Linux, macOS |
+| License | MIT |
+| Author | PiSaucer |
+| Tags | Markdown, LaTeX, Pandoc, Convert |
+
+## Requirements
+
+<Warning>
+  `pandoc` must be installed and available on your `PATH` before running this script. The script checks for pandoc at runtime and exits with an error if it is not found.
+</Warning>
+
+Install pandoc from [pandoc.org](https://pandoc.org/installing.html) or via your system package manager:
+
+<Tabs>
+  <Tab title="Debian / Ubuntu">
+    ```bash
+    sudo apt-get install pandoc
+    ```
+  </Tab>
+  <Tab title="macOS (Homebrew)">
+    ```bash
+    brew install pandoc
+    ```
+  </Tab>
+  <Tab title="Fedora">
+    ```bash
+    sudo dnf install pandoc
+    ```
+  </Tab>
+</Tabs>
+
+## Flags
+
+<ParamField path="-f" type="string" required>
+  The input Markdown filename or directory path. Also accepted as `-i` or `--input`.
+</ParamField>
+
+<ParamField path="-i" type="string" required>
+  Alias for `-f`. Accepts a Markdown filename or directory path. Use `-f`, `-i`, or `--input` — all three are equivalent.
+</ParamField>
+
+<ParamField path="--input" type="string" required>
+  Long-form alias for `-f` / `-i`. Pass the value as a separate argument: `--input notes.md`.
+</ParamField>
+
+<ParamField path="-o" type="string">
+  The output LaTeX filename. Optional for single-file conversions; defaults to `<input>_converted.tex` when omitted. Not used in directory mode — output files are written alongside the source files with a `.tex` extension.
+</ParamField>
+
+<ParamField path="--output" type="string">
+  Long-form alias for `-o`. Pass the value as a separate argument: `--output notes.tex`.
+</ParamField>
+
+## Usage
+
+<Steps>
+  <Step title="Download the script">
+    Grab `md-to-tex.sh` from the repository (see the [Download](#download) section below) and make it executable:
+
+    ```bash
+    chmod +x md-to-tex.sh
+    ```
+  </Step>
+  <Step title="Convert a single file">
+    Pass a Markdown file with `-f`. The output filename defaults to `<input>_converted.tex`:
+
+    ```bash
+    ./scripts/md-to-tex.sh -f notes.md
+    # produces: notes_converted.tex
+    ```
+  </Step>
+  <Step title="Specify a custom output filename">
+    Use `-o` or `--output` to control the output path:
+
+    ```bash
+    ./scripts/md-to-tex.sh --input notes.md --output notes.tex
+    # produces: notes.tex
+    ```
+  </Step>
+  <Step title="Batch-convert a directory">
+    Point the script at a directory to convert all `.md` files inside it. Output `.tex` files are placed alongside the source files:
+
+    ```bash
+    ./scripts/md-to-tex.sh -f ./docs
+    # converts every *.md inside ./docs/ in place
+    ```
+
+    <Note>
+      In directory mode the `-o` / `--output` flag is ignored. Each converted file takes the same base name as its source with a `.tex` extension.
+    </Note>
+  </Step>
+</Steps>
+
+## Examples
+
+```bash
+# Single file, default output name
+./scripts/md-to-tex.sh -f notes.md
+
+# Single file, explicit output name
+./scripts/md-to-tex.sh --input notes.md --output notes.tex
+
+# Batch convert all .md files in a directory
+./scripts/md-to-tex.sh -f ./docs
+```
+
+## Download
+
+<CodeGroup>
+
+```bash curl
+curl -fsSL "https://raw.githubusercontent.com/PiSaucer/toolbox/main/scripts/md-to-tex.sh" -o "md-to-tex.sh"
+```
+
+```bash wget
+wget -O "md-to-tex.sh" "https://raw.githubusercontent.com/PiSaucer/toolbox/main/scripts/md-to-tex.sh"
+```
+
+```powershell PowerShell
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/PiSaucer/toolbox/main/scripts/md-to-tex.sh" -OutFile "md-to-tex.sh"
+```
+
+</CodeGroup>
+
+After downloading, make the script executable before running it:
+
+```bash
+chmod +x md-to-tex.sh
+```
+
+<Tip>
+  Check the [manifest.json](https://pisaucer.github.io/toolbox/manifest.json) for the current SHA-256 checksum of this script to verify the integrity of your download.
+</Tip>

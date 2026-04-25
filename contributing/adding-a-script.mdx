@@ -1,0 +1,155 @@
+---
+title: "How to add a new script to the toolbox catalog"
+description: "Step-by-step guide to writing a script, creating its metadata file, validating it locally, and deploying it to the GitHub Pages catalog via the main branch."
+---
+
+Adding a script to toolbox involves three artifacts: the script file itself in `scripts/`, a JSON metadata file in `metadata/`, and a push to the `main` branch that triggers the automated build. The steps below walk you through the full process from an empty file to a live catalog page.
+
+<Tip>
+  The `id` field in your metadata file must be unique across all scripts in the repository. If two metadata files share the same `id`, `build_site.py` will exit with a validation error and the site will not build.
+</Tip>
+
+<Steps>
+
+  <Step title="Write the script">
+    Create your script file inside the `scripts/` directory. Shell scripts should follow these conventions:
+
+    - Start with a shebang line (`#!/usr/bin/env bash` or `#!/usr/bin/env sh`).
+    - Include a `usage` or `help` function that prints a synopsis when called with `-h` or `--help`.
+    - Use `getopts` (POSIX) or long-option parsing for flags so behavior is predictable.
+
+    The minimal template below shows the expected structure:
+
+    ```bash scripts/my-script.sh
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    usage() {
+      cat <<EOF
+    Usage: $(basename "$0") [OPTIONS]
+
+    Options:
+      -f, --file FILE   Input file to process
+      -o, --output FILE Output file (default: stdout)
+      -h, --help        Show this help message
+    EOF
+    }
+
+    main() {
+      local input="" output=""
+
+      while [[ $# -gt 0 ]]; do
+        case "$1" in
+          -f|--file)   input="$2";  shift 2 ;;
+          -o|--output) output="$2"; shift 2 ;;
+          -h|--help)   usage; exit 0 ;;
+          *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
+        esac
+      done
+
+      if [[ -z "$input" ]]; then
+        usage
+        exit 1
+      fi
+
+      # Script logic here
+    }
+
+    main "$@"
+    ```
+
+    Make the script executable before committing:
+
+    ```bash
+    chmod +x scripts/my-script.sh
+    ```
+  </Step>
+
+  <Step title="Create the metadata file">
+    Create a `.json` file in the `metadata/` directory named after your script's `id`. The filename must be `<id>.json`.
+
+    ```bash
+    touch metadata/my-script.json
+    ```
+
+    Fill in all required fields. See the [metadata schema reference](/contributing/metadata-schema) for the full field list, types, and validation rules.
+
+    ```json metadata/my-script.json
+    {
+      "id": "my-script",
+      "name": "My Script",
+      "entry": "my-script.sh",
+      "path": "scripts/my-script.sh",
+      "version": "1.0.0",
+      "author": "your-handle",
+      "license": "MIT",
+      "language": "sh",
+      "category": "util",
+      "platforms": ["Linux", "MacOS"],
+      "description": "One-line description shown in catalog cards.",
+      "long_description": "Longer explanation of what the script does, what options it accepts, and any notable behavior.",
+      "requirements": ["some-tool"],
+      "tags": ["Tag1", "Tag2"],
+      "usage": [
+        "./scripts/my-script.sh -f input.txt",
+        "./scripts/my-script.sh -f input.txt -o output.txt"
+      ]
+    }
+    ```
+
+    <Warning>
+      The `path` field must start with `scripts/` and the filename at the end of the path must match the `entry` field exactly — including the file extension. A mismatch causes `build_site.py` to exit with a validation error.
+    </Warning>
+  </Step>
+
+  <Step title="Validate locally">
+    Run `build_site.py` with the `--check` flag to validate all metadata files against the schema and confirm that every referenced script file exists on disk. No output files are written in this mode.
+
+    ```bash
+    python3 tools/build_site.py --check
+    ```
+
+    A successful run prints a count of validated scripts:
+
+    ```
+    Validated 3 script(s).
+    ```
+
+    If validation fails, the error message identifies the metadata file and the specific field or rule that failed. Fix the reported issue and run `--check` again before moving on.
+  </Step>
+
+  <Step title="Build and preview">
+    Once validation passes, build the full site and serve it locally to confirm that your script's catalog card and detail page look correct.
+
+    <CodeGroup>
+
+    ```bash Build the site
+    python3 tools/build_site.py
+    ```
+
+    ```bash Serve locally
+    python3 tools/serve_site.py
+    ```
+
+    </CodeGroup>
+
+    Open [http://127.0.0.1:8000/toolbox/](http://127.0.0.1:8000/toolbox/) in your browser. Verify that:
+
+    - Your script appears in the catalog index with the correct name, description, and tags.
+    - The detail page shows the long description, usage examples, requirements, and platform badges.
+    - The download URL and SHA256 hash are present.
+  </Step>
+
+  <Step title="Commit and push">
+    Commit your script file and metadata file together, then push to the `main` branch.
+
+    ```bash
+    git add scripts/my-script.sh metadata/my-script.json
+    git commit -m "Add my-script"
+    git push origin main
+    ```
+
+    The GitHub Actions workflow defined in `.github/workflows/pages.yml` triggers automatically on every push to `main`. It runs `python3 tools/build_site.py`, uploads the generated `site/` directory, and deploys it to GitHub Pages. No manual deployment step is needed.
+  </Step>
+
+</Steps>

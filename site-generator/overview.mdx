@@ -1,0 +1,120 @@
+---
+title: "Site Generator Overview: How the Toolbox Catalog Builds"
+description: "How build_site.py reads toolbox.json and script metadata, validates each entry, enriches it with hashes and URLs, and renders a static GitHub Pages site."
+---
+
+The toolbox site generator is a self-contained Python script (`tools/build_site.py`) that turns a directory of shell scripts and their JSON metadata into a fully static website. On every push to `main`, GitHub Actions runs the script automatically and deploys the result to GitHub Pages — no Node.js toolchain, no framework, no external build service required.
+
+## How it works
+
+The build pipeline runs entirely inside `build_site.py` and follows five ordered stages:
+
+<Steps>
+  <Step title="Load and validate site config">
+    The script reads `toolbox.json` from the repository root and validates that all five required fields are present, non-empty strings, and that `base_url` is a well-formed URL. Derived values such as `base_path` and `repository_url` are computed at this stage and carried through the rest of the build.
+  </Step>
+  <Step title="Load the metadata schema">
+    The JSON Schema at `schema/script.schema.json` is read to determine which fields are required, which are allowed, and what constraints apply to each. This schema drives all per-script validation in the next step.
+  </Step>
+  <Step title="Validate and enrich script metadata">
+    Every `*.json` file in `metadata/` is loaded and validated against the schema. Validation checks field types, string lengths, regex patterns, array uniqueness, the `path`/`entry` relationship, and physical existence of the script file on disk. Duplicate `id` or `path` values across files are also rejected. Once a file passes validation the script enriches it with a SHA-256 hash of the raw file bytes and computed `download_url`, `source_url`, `page_url`, and `page_path` values.
+  </Step>
+  <Step title="Verify templates">
+    All eight template files are read and confirmed to be present before the output directory is touched. This ensures a failed template read cannot leave the `site/` directory in a partial state.
+  </Step>
+  <Step title="Generate the site">
+    The existing `site/` directory is deleted and recreated from scratch. Assets are copied, pages are rendered via string substitution, and the machine-readable manifest is written. See [Key outputs](#key-outputs) below for the full file list.
+  </Step>
+</Steps>
+
+## Key outputs
+
+After a successful build the `site/` directory contains:
+
+| Path | Description |
+|---|---|
+| `site/index.html` | Searchable script catalog with tag and platform filters |
+| `site/scripts/<id>/index.html` | Detail page for each individual script |
+| `site/manifest.json` | Machine-readable catalog of all scripts (minimal fields only) |
+| `site/assets/` | CSS, JavaScript, and favicon files copied from `templates/assets/` |
+| `site/.nojekyll` | Empty marker file that prevents GitHub Pages from running Jekyll |
+
+<Note>
+  The `site/` directory is completely deleted at the start of every build. Never place hand-edited files there — they will be lost on the next run.
+</Note>
+
+## Site configuration (`toolbox.json`)
+
+The `toolbox.json` file at the repository root controls the site's identity and where it is deployed.
+
+```json toolbox.json
+{
+  "site_title": "toolbox",
+  "site_description": "My personal toolbox of utility scripts",
+  "base_url": "https://pisaucer.github.io/toolbox",
+  "repository": "PiSaucer/toolbox",
+  "branch": "main"
+}
+```
+
+<ParamField path="site_title" type="string" required>
+  Name of the site shown in the navbar, footer, and browser tab. Must be a non-empty string.
+</ParamField>
+
+<ParamField path="site_description" type="string" required>
+  Short description used in the `<meta name="description">` tag and the footer. Must be a non-empty string.
+</ParamField>
+
+<ParamField path="base_url" type="string" required>
+  Full URL where the site is hosted, including the path prefix for GitHub Pages project sites (e.g. `https://pisaucer.github.io/toolbox`). Must be a valid URL. Trailing slashes are stripped automatically.
+</ParamField>
+
+<ParamField path="repository" type="string" required>
+  GitHub repository in `owner/repo` format (e.g. `PiSaucer/toolbox`). Used to construct raw download URLs, source links, and the repository link in the navbar.
+</ParamField>
+
+<ParamField path="branch" type="string" required>
+  Branch from which raw script files are served (e.g. `main`). Used to build `download_url` values of the form `https://raw.githubusercontent.com/<repository>/<branch>/<path>`.
+</ParamField>
+
+## GitHub Actions deployment
+
+The workflow defined in `.github/workflows/pages.yml` triggers on every push to `main` and on manual dispatch. It runs the build script, uploads the `site/` directory as a Pages artifact, and then deploys it.
+
+```yaml .github/workflows/pages.yml
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Build static site
+        run: python3 tools/build_site.py
+      - name: Upload site folder only
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    if: ${{ github.event.repository.has_pages == true }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+<Tip>
+  GitHub Pages must be enabled in the repository settings and set to deploy from GitHub Actions. The deploy job checks `has_pages` before running, so the workflow is safe to push before Pages is enabled — the build will succeed but deployment will be skipped.
+</Tip>

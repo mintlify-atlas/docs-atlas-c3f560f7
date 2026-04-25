@@ -1,0 +1,108 @@
+---
+title: "serve_site.py: Local Development Server Reference"
+description: "Reference for serve_site.py, the local dev server that builds the site, watches source files for changes, and triggers browser live reload automatically."
+---
+
+`serve_site.py` is a local development server built on Python's `http.server` module. It runs a full site build on startup, then watches your templates, metadata, scripts, and configuration for changes. When anything changes it rebuilds the site and signals connected browsers to reload — all without installing Node.js or any external watch tooling.
+
+## Synopsis
+
+```bash
+python3 tools/serve_site.py [options]
+```
+
+## Flags
+
+<ParamField path="--host" type="string" default="127.0.0.1">
+  Host address to bind the HTTP server to. Use `0.0.0.0` to make the server reachable from other devices on your network.
+</ParamField>
+
+<ParamField path="--port" type="number" default="8000">
+  TCP port to listen on. Change this if port 8000 is already in use.
+</ParamField>
+
+<ParamField path="--no-build" type="flag">
+  Skip the initial site build and serve the existing `site/` folder as-is. Useful when you have already run `build_site.py` separately and do not want to rebuild on server start.
+</ParamField>
+
+<ParamField path="--no-watch" type="flag">
+  Disable source file watching and browser live reload entirely. The server will serve the site statically without any background watcher thread.
+</ParamField>
+
+<ParamField path="--poll-interval" type="number" default="0.5">
+  How often (in seconds) the watcher thread compares file modification timestamps and sizes against its last snapshot. Lower values make change detection faster at the cost of slightly more CPU use.
+</ParamField>
+
+<ParamField path="--reload-interval" type="number" default="500">
+  How often (in milliseconds) each open browser tab polls the `/__toolbox_live_reload` endpoint to check whether the site has been rebuilt. Lower values make browser reload feel faster after a file change.
+</ParamField>
+
+## Watched paths
+
+The watcher thread monitors these paths for any modification (changed `mtime` or file size):
+
+| Path | What it covers |
+|---|---|
+| `templates/` | All template files (layout, index, script, and all components) |
+| `metadata/` | All script metadata JSON files |
+| `scripts/` | All script source files |
+| `toolbox.json` | Site configuration |
+| `schema/script.schema.json` | Metadata validation schema |
+| `tools/build_site.py` | The build script itself |
+
+When any file in these paths changes, the watcher invokes `build_site.py` as a subprocess. On success the internal version counter is incremented and connected browsers reload. On failure the error is logged to stderr and the browser is notified so it can display a console warning.
+
+## Live reload mechanism
+
+The dev server injects a small JavaScript snippet into every HTML response just before the closing `</body>` tag. The snippet polls the `/__toolbox_live_reload` endpoint at the configured interval. When the version number returned by the endpoint changes, it calls `window.location.reload()`.
+
+```
+GET /__toolbox_live_reload
+→ {"version": 3, "error": ""}
+```
+
+No WebSocket connection is required. The endpoint always returns `Cache-Control: no-store` so the browser never serves a stale response.
+
+<Note>
+  The server is reachable at `http://<host>:<port><base_path>/` where `base_path` is the path component of `base_url` in `toolbox.json`. For the default configuration (`base_url: "https://pisaucer.github.io/toolbox"`) the local URL is `http://127.0.0.1:8000/toolbox/`. Navigating to `http://127.0.0.1:8000/` redirects automatically to the correct base path.
+</Note>
+
+## Example usage
+
+```bash
+# Start with default settings (builds first, then watches)
+python3 tools/serve_site.py
+
+# Use a custom port
+python3 tools/serve_site.py --port 3000
+
+# Serve without rebuilding (useful if site/ is already built)
+python3 tools/serve_site.py --no-build
+
+# Disable live reload for a static preview
+python3 tools/serve_site.py --no-watch
+
+# Expose to the local network and watch more aggressively
+python3 tools/serve_site.py --host 0.0.0.0 --poll-interval 0.2 --reload-interval 200
+```
+
+## Startup sequence
+
+<Steps>
+  <Step title="Build the site (unless --no-build)">
+    `build_site.py` is called as a subprocess. If the build fails the server prints an error and exits with code `1`. If `--no-build` is set this step is skipped, but the server still checks that `site/` exists and exits if it does not.
+  </Step>
+  <Step title="Start the file watcher (unless --no-watch)">
+    A background daemon thread takes a snapshot of all watched file timestamps and sizes, then polls for changes at the configured `--poll-interval`. On each detected change it rebuilds the site and increments the internal version counter.
+  </Step>
+  <Step title="Start the HTTP server">
+    A `ThreadingHTTPServer` begins accepting connections. The server URL is printed to stdout along with the list of watched paths (or "Watching disabled." if `--no-watch` was passed).
+  </Step>
+  <Step title="Serve requests">
+    The server handles three request types: live-reload status checks at `/__toolbox_live_reload`, HTML page requests (with the live-reload snippet injected), and all other static file requests forwarded to Python's built-in file handler.
+  </Step>
+</Steps>
+
+<Tip>
+  Press `Ctrl-C` to stop the server. The watcher thread is a daemon so it exits automatically, and `server.server_close()` is called in a `finally` block to ensure the socket is released cleanly.
+</Tip>

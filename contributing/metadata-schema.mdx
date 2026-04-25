@@ -1,0 +1,157 @@
+---
+title: "Script metadata schema reference for toolbox"
+description: "Complete reference for the toolbox script metadata schema: all required and optional fields, validation rules, and a real-world example from the repository."
+---
+
+Every script in toolbox requires a corresponding `.json` file in the `metadata/` directory. When you run `build_site.py`, it reads each metadata file, validates it against `schema/script.schema.json`, checks that the referenced script file exists on disk, and uses the metadata to generate the catalog page. The schema enforces `additionalProperties: false`, so every field must be recognized — unrecognized keys cause the build to fail.
+
+<Note>
+  Because the schema sets `additionalProperties: false`, any field not listed in this reference will cause `build_site.py` to exit with a validation error. Remove or rename unknown fields before committing.
+</Note>
+
+## Required fields
+
+<ParamField body="id" type="string" required>
+  Stable, URL-safe identifier for the script. Used to construct the script's detail page URL (`/scripts/<id>/`) and must be unique across all metadata files. Duplicate IDs cause the build to fail.
+
+  Pattern: `^[a-z0-9][a-z0-9-]*$` — lowercase letters, digits, and hyphens only; must start with a letter or digit.
+
+  Example: `"md-to-tex"`
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  Human-readable display name shown in catalog cards and the script detail page heading.
+
+  Minimum length: 1 character.
+
+  Example: `"Markdown to TeX"`
+</ParamField>
+
+<ParamField body="entry" type="string" required>
+  The script's filename, including its extension. Must match the filename component of `path` exactly — a mismatch causes validation to fail.
+
+  Minimum length: 1 character.
+
+  Example: `"md-to-tex.sh"`
+</ParamField>
+
+<ParamField body="path" type="string" required>
+  Repository-relative path to the script file. Must start with `scripts/` and the filename at the end of the path must match `entry`.
+
+  Pattern: `^scripts/[^/].*`
+
+  Example: `"scripts/md-to-tex.sh"`
+</ParamField>
+
+<ParamField body="version" type="string" required>
+  Semantic version of the script. Displayed on the detail page and included in the manifest.
+
+  Minimum length: 1 character.
+
+  Example: `"1.0.0"`
+</ParamField>
+
+<ParamField body="description" type="string" required>
+  Short one-line description shown in catalog cards and as the page meta description.
+
+  Minimum length: 1 character.
+
+  Example: `"Convert Markdown to LaTeX using pandoc."`
+</ParamField>
+
+<ParamField body="long_description" type="string" required>
+  Longer description shown on the script's detail page. Can include multiple sentences describing capabilities, options, and behavior.
+
+  Minimum length: 1 character.
+
+  Example: `"Converts a Markdown file or a directory of Markdown files into LaTeX using pandoc. Supports input and output flags and can batch-convert directories."`
+</ParamField>
+
+<ParamField body="requirements" type="array of strings" required>
+  External tools or system dependencies needed to run the script. Each item must be a non-empty string and all items must be unique. Listed on the detail page so users know what to install before running the script.
+
+  Example: `["pandoc"]`
+</ParamField>
+
+<ParamField body="tags" type="array of strings" required>
+  Keywords used for search and filtering in the catalog. Each item must be a non-empty string and all items must be unique.
+
+  Example: `["Markdown", "LaTeX", "Pandoc", "Convert"]`
+</ParamField>
+
+<ParamField body="usage" type="array of strings" required>
+  Example invocations shown in the usage section of the detail page. Must contain at least one item. Each string is a complete shell command the user can copy and run.
+
+  Minimum items: 1.
+
+  Example:
+  ```json
+  [
+    "./scripts/md-to-tex.sh -f notes.md",
+    "./scripts/md-to-tex.sh --input notes.md --output notes.tex",
+    "./scripts/md-to-tex.sh -f ./docs"
+  ]
+  ```
+</ParamField>
+
+## Optional fields
+
+<ParamField body="author" type="string">
+  Script author's name or handle. Displayed on the detail page when present.
+
+  Example: `"PiSaucer"`
+</ParamField>
+
+<ParamField body="license" type="string">
+  License identifier under which the script is distributed.
+
+  Example: `"MIT"`
+</ParamField>
+
+<ParamField body="language" type="string">
+  Script language or interpreter. Used for syntax highlighting on the detail page. Common values: `sh`, `bash`, `py`, `ps1`.
+
+  Example: `"sh"`
+</ParamField>
+
+<ParamField body="category" type="string">
+  Category label used for grouping and filtering in the catalog. Choose a short, lowercase noun.
+
+  Example: `"convert"`
+</ParamField>
+
+<ParamField body="platforms" type="array of strings">
+  List of platforms the script is known to work on. Each item must be a non-empty string and all items must be unique. Displayed as platform badges with icons on the detail page.
+
+  Common values: `"Linux"`, `"MacOS"`, `"Windows"`.
+
+  Example: `["Linux", "MacOS"]`
+</ParamField>
+
+## Complete example
+
+The following is the real metadata file for the `md-to-tex` script, which converts Markdown files to LaTeX using pandoc.
+
+```json metadata/md-to-tex.json
+{
+  "id": "md-to-tex",
+  "name": "Markdown to TeX",
+  "entry": "md-to-tex.sh",
+  "path": "scripts/md-to-tex.sh",
+  "version": "1.0.0",
+  "author": "PiSaucer",
+  "license": "MIT",
+  "language": "sh",
+  "category": "convert",
+  "platforms": ["Linux", "MacOS"],
+  "description": "Convert Markdown to LaTeX using pandoc.",
+  "long_description": "Converts a Markdown file or a directory of Markdown files into LaTeX using pandoc. Supports input and output flags and can batch-convert directories.",
+  "requirements": ["pandoc"],
+  "tags": ["Markdown", "LaTeX", "Pandoc", "Convert"],
+  "usage": [
+    "./scripts/md-to-tex.sh -f notes.md",
+    "./scripts/md-to-tex.sh --input notes.md --output notes.tex",
+    "./scripts/md-to-tex.sh -f ./docs"
+  ]
+}
+```

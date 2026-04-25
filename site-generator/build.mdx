@@ -1,0 +1,150 @@
+---
+title: "build_site.py: Static Site Build Script Reference"
+description: "Reference for build_site.py: the --check validation flag, all validation rules for config and metadata, the generation pipeline, and SHA-256 hash computation."
+---
+
+`build_site.py` is the single script responsible for turning the repository's metadata and templates into a deployable static site. It has no third-party dependencies and runs with the Python 3.9+ standard library. In CI the script is called without arguments; locally the `--check` flag lets you validate everything without touching the `site/` directory.
+
+## Synopsis
+
+```bash
+python3 tools/build_site.py [--check]
+```
+
+## Flags
+
+<ParamField path="--check" type="flag">
+  Validate `toolbox.json`, all `metadata/*.json` files, and all required templates without writing or modifying the `site/` directory. Exits with code `0` on success and `1` if any validation error is found. Use this in pull-request checks or as a pre-commit hook to catch problems before a full build.
+</ParamField>
+
+## What it validates
+
+The script performs three distinct validation passes before generating any output.
+
+### `toolbox.json` config
+
+All five fields must be present, must be strings, and must not be blank (whitespace-only values are rejected):
+
+- `site_title`
+- `site_description`
+- `base_url` — must additionally parse as a valid URL (checked with `urllib.parse.urlparse`)
+- `repository`
+- `branch`
+
+### `metadata/*.json` files
+
+Each file in the `metadata/` directory is validated against `schema/script.schema.json`. The schema enforces `additionalProperties: false`, so the exact set of allowed fields is determined by the schema's `properties` object. The checks applied to every file are:
+
+- No extra (undeclared) fields are present.
+- All fields listed under `required` in the schema are present.
+- String fields satisfy `minLength` and `pattern` constraints from the schema.
+- Array fields satisfy `minItems` and `uniqueItems` constraints; string items satisfy their own `minLength`.
+- `path` must begin with `scripts/`.
+- `entry` must match the filename component of `path` (i.e. `Path(path).name == entry`).
+- No two metadata files share the same `id`.
+- No two metadata files share the same `path`.
+- The script file referenced by `path` must exist on disk relative to the repository root.
+
+### Templates
+
+All eight template files are opened and read before the generation phase begins:
+
+- `templates/layout.html`
+- `templates/index.html`
+- `templates/script.html`
+- `templates/components/script-card.html`
+- `templates/components/badge.html`
+- `templates/components/platform-badge.html`
+- `templates/components/list-item.html`
+- `templates/components/script-data.html`
+
+A missing template file is treated as a fatal error.
+
+## What it generates
+
+When run without `--check`, the script executes the following steps in order after all validation passes:
+
+<Steps>
+  <Step title="Clear and recreate site/">
+    The entire `site/` directory is deleted with `shutil.rmtree` and then recreated. A `.nojekyll` file is written immediately to prevent GitHub Pages from treating the output as a Jekyll site.
+  </Step>
+  <Step title="Copy assets">
+    The contents of `templates/assets/` are copied recursively to `site/assets/` using `shutil.copytree`. This includes CSS files, JavaScript files, and all favicon variants.
+  </Step>
+  <Step title="Render site/index.html">
+    The catalog index page is rendered by combining `templates/index.html` (the page body, including all script cards) with `templates/layout.html` (the outer shell). The minimal manifest data is embedded as an inline JSON block via `templates/components/script-data.html` so the client-side search works without an extra network request.
+  </Step>
+  <Step title="Write site/manifest.json">
+    A machine-readable JSON file is written containing a single `scripts` array. Each entry holds the minimal subset of fields listed in the [Manifest fields](#manifest-fields) section below. The file is written without indentation to minimize size.
+  </Step>
+  <Step title="Render per-script detail pages">
+    For each validated script a directory `site/scripts/<id>/` is created and an `index.html` is rendered from `templates/script.html` wrapped in `templates/layout.html`. Clean URLs (`/scripts/<id>/`) are served without a `.html` extension by GitHub Pages.
+  </Step>
+</Steps>
+
+## Download URL pattern
+
+Raw download URLs are constructed from the `repository` and `branch` config fields and the script's `path` metadata field:
+
+```
+https://raw.githubusercontent.com/<repository>/<branch>/<path>
+```
+
+For the default configuration and a script at `scripts/example/example.sh` this produces:
+
+```
+https://raw.githubusercontent.com/PiSaucer/toolbox/main/scripts/example/example.sh
+```
+
+## SHA-256 integrity hash
+
+The SHA-256 hash stored in each script entry and in `manifest.json` is computed from the raw bytes of the script file at build time:
+
+```python
+import hashlib
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+```
+
+The hash reflects the file contents at the time of the build. If the script file changes between builds, the hash in the generated site will change accordingly.
+
+## Manifest fields
+
+`site/manifest.json` contains only a curated subset of each script's data to keep the file small:
+
+| Field | Description |
+|---|---|
+| `id` | Unique script identifier |
+| `name` | Human-readable display name |
+| `version` | Version string |
+| `description` | One-line description |
+| `requirements` | Array of runtime dependencies |
+| `tags` | Array of topic tags |
+| `platforms` | Array of supported platforms |
+| `category` | Script category |
+| `download_url` | Direct raw file URL |
+| `source_url` | GitHub blob URL for browsing |
+| `page_url` | Full URL of the catalog detail page |
+| `sha256` | Hex-encoded SHA-256 of the script file |
+
+## CI workflow step
+
+The GitHub Actions workflow calls the build script with no arguments, which triggers full generation:
+
+```yaml
+- name: Build static site
+  run: python3 tools/build_site.py
+```
+
+<Tip>
+  To run validation locally without a full build — for example before committing — use `python3 tools/build_site.py --check`. This is significantly faster than a full build and exercises every validation rule.
+</Tip>
+
+<Warning>
+  The build script requires Python 3.9 or later. The `set[str]` and `dict[str, Any]` built-in generic type annotations used in `MetadataSchema` were introduced in Python 3.9. Running it with an older interpreter will raise a `TypeError` at import time.
+</Warning>

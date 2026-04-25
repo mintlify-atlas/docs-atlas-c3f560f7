@@ -1,0 +1,148 @@
+---
+title: "Template System: Placeholders, Layout, and Components"
+description: "Toolbox template system reference: double-brace placeholder substitution, placeholder tables for each template file, and all five component templates."
+---
+
+The site generator uses a minimal, dependency-free template system built directly into `build_site.py`. Templates are plain HTML files stored in `templates/` that contain `{{placeholder}}` markers. The build script replaces each marker with its rendered value using Python string substitution — there is no Jinja2, no Django templates, and no JavaScript build step involved.
+
+## How templates work
+
+Each template file is read as UTF-8 text. The renderer iterates over a dictionary of `key → value` pairs and calls `str.replace("{{key}}", str(value))` for each entry. All user-supplied values are passed through `html.escape()` before substitution to prevent HTML injection from metadata fields.
+
+After all substitutions are applied, the renderer scans the output for any remaining `{{` or `}}` sequences. If any are found, the build fails immediately.
+
+<Warning>
+  Every `{{placeholder}}` in a template must be resolved. If you add a new placeholder to a template without providing a corresponding value in the render call, the build will exit with an error pointing to the template file. There is no silent fallback — unresolved placeholders are treated as bugs.
+</Warning>
+
+## Template files
+
+### `layout.html`
+
+The outer page shell. Every HTML page on the site is rendered by injecting a page-specific body into this template. It references Bootstrap, Bootstrap Icons, and highlight.js from CDNs, and links all assets using `{{base_path}}`.
+
+| Placeholder | Description |
+|---|---|
+| `{{title}}` | Content of the `<title>` element (HTML-escaped) |
+| `{{site_title}}` | Site name shown in the navbar brand and footer |
+| `{{site_description}}` | Text used for the `<meta name="description">` tag and footer paragraph |
+| `{{base_path}}` | URL path prefix for all asset `<link>` and `<script>` `src` attributes (e.g. `/toolbox`) |
+| `{{repository_url}}` | Full GitHub repository URL used for navbar and footer links |
+| `{{content}}` | Main page body HTML, injected verbatim between `<main>` tags (not escaped) |
+| `{{script_data}}` | Optional inline `<script type="application/json">` block; empty string on detail pages, populated on the index page |
+
+### `index.html`
+
+The body of the catalog index page. Rendered first, then passed as `{{content}}` to `layout.html`.
+
+| Placeholder | Description |
+|---|---|
+| `{{site_description}}` | Passed through from the layout render call |
+| `{{base_path}}` | Used for the "View manifest" button link |
+| `{{repository_url}}` | Used for the "View source" button link |
+| `{{cards}}` | Concatenated HTML for all script cards, each rendered from `components/script-card.html` |
+
+### `script.html`
+
+The body of each individual script detail page. Rendered per-script, then passed as `{{content}}` to `layout.html`.
+
+| Placeholder | Description |
+|---|---|
+| `{{base_path}}` | Used for the "Back to catalog" link |
+| `{{name}}` | Script display name |
+| `{{category}}` | Script category shown in the header kicker |
+| `{{version}}` | Version string shown next to the category |
+| `{{description}}` | One-line description shown as a lead paragraph |
+| `{{long_description}}` | Full prose description below the header |
+| `{{tags}}` | Rendered badge HTML produced from `components/badge.html` |
+| `{{requirements}}` | Rendered `<li>` elements produced from `components/list-item.html` |
+| `{{platforms}}` | Rendered platform badge HTML produced from `components/platform-badge.html` |
+| `{{script_language}}` | highlight.js language class applied to the usage and script-content code blocks |
+| `{{usage}}` | Usage examples joined with newlines (HTML-escaped) |
+| `{{download_url}}` | Direct raw file URL |
+| `{{source_url}}` | GitHub blob URL for viewing the file in the browser |
+| `{{sha256}}` | Hex-encoded SHA-256 hash of the script file |
+| `{{curl_command}}` | Pre-built `curl` one-liner for downloading the script |
+| `{{wget_command}}` | Pre-built `wget` one-liner for downloading the script |
+| `{{powershell_command}}` | Pre-built `Invoke-WebRequest` command for Windows users |
+| `{{script_content}}` | Full raw source of the script (HTML-escaped) for the copy-paste section |
+
+## Component templates
+
+Component templates live in `templates/components/` and produce small HTML fragments. The build script calls them directly rather than via the template inheritance chain.
+
+### `badge.html`
+
+Renders a single tag badge as a Bootstrap `<span>`.
+
+```html
+<span class="badge text-bg-light border text-primary-emphasis fw-semibold">{{value}}</span>
+```
+
+| Placeholder | Description |
+|---|---|
+| `{{value}}` | The tag text to display inside the badge |
+
+### `platform-badge.html`
+
+Renders a platform badge with a Bootstrap Icon prefix. The icon class is selected automatically from the platform name.
+
+```html
+<span class="badge text-bg-light border text-primary-emphasis fw-semibold">
+  <i class="bi {{icon_class}} me-1" aria-hidden="true"></i>{{value}}
+</span>
+```
+
+| Placeholder | Description |
+|---|---|
+| `{{value}}` | The platform name (e.g. `Linux`, `macOS`, `Windows`) |
+| `{{icon_class}}` | A Bootstrap Icons class selected from the platform name (e.g. `bi-tux`, `bi-apple`, `bi-microsoft`) |
+
+<Tip>
+  The `icon_class` is chosen automatically by the `highlight_language` sibling function `platform_icon_class` in `build_site.py`. The mapping is: `macos`/`mac`/`osx`/`darwin` → `bi-apple`; `steam`/`steamdeck`/`proton`/`deck` → `bi-steam`; `ubuntu` → `bi-ubuntu`; `linux`/`debian`/`fedora`/`arch` → `bi-tux`; `windows`/`win`/`win10`/`win11`/`microsoft` → `bi-microsoft`; anything else → `bi-hdd-stack`.
+
+  The highlight.js language class for code blocks is selected from the script file extension: `.sh`/`.bash`/`.zsh` → `language-bash`; `.py` → `language-python`; `.js`/`.mjs`/`.cjs` → `language-javascript`; `.ps1`/`.psm1` → `language-powershell`; all other extensions → `language-plaintext`.
+</Tip>
+
+### `list-item.html`
+
+Renders a single `<li>` element. Used to build the requirements list on script detail pages.
+
+```html
+<li>{{value}}</li>
+```
+
+| Placeholder | Description |
+|---|---|
+| `{{value}}` | The requirement text |
+
+### `script-card.html`
+
+Renders a Bootstrap card for one script in the catalog grid. Includes `data-*` attributes used by the client-side JavaScript for search and tag filtering.
+
+| Placeholder | Description |
+|---|---|
+| `{{search_blob}}` | Lowercased concatenation of name, id, description, category, tags, platforms, and requirements — used for full-text search matching |
+| `{{tag_data}}` | Space-separated list of tags and platforms used by the tag filter dropdown |
+| `{{category}}` | Script category displayed as a kicker above the title |
+| `{{page_path}}` | Root-relative path to the script detail page (e.g. `/toolbox/scripts/my-script/`) |
+| `{{name}}` | Script display name (used as the card heading and link text) |
+| `{{description}}` | One-line description shown below the badges |
+| `{{tags}}` | Rendered badge HTML for topic tags |
+| `{{platforms}}` | Rendered platform badge HTML |
+
+### `script-data.html`
+
+Embeds the manifest JSON as an inline `<script>` element with type `application/json`. The client-side JavaScript reads this element by ID to populate the search index without a separate network request.
+
+```html
+<script id="script-data" type="application/json">{{json}}</script>
+```
+
+| Placeholder | Description |
+|---|---|
+| `{{json}}` | HTML-escaped JSON string containing the full minimal manifest array |
+
+<Note>
+  The JSON embedded in `script-data.html` is escaped with `html.escape(..., quote=False)` before substitution, not with the standard `quote=True` flag used for attribute values. This is intentional: the content sits inside a `<script type="application/json">` element where only `<`, `>`, and `&` need escaping — quote characters do not need to be escaped in element content.
+</Note>

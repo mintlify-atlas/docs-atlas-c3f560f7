@@ -1,0 +1,52 @@
+{
+  "projectType": "general",
+  "projectName": "toolbox",
+  "projectDescription": "A personal collection of utility shell scripts with a static site generator that builds a searchable GitHub Pages catalog.",
+  "theme": "palm",
+  "primaryColor": "#2980b9",
+  "lightColor": "#eaf4fb",
+  "darkColor": "#206894",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart"]
+          },
+          {
+            "group": "Scripts",
+            "pages": ["scripts/overview", "scripts/md-to-tex", "scripts/tex-to-md"]
+          },
+          {
+            "group": "Adding Scripts",
+            "pages": ["contributing/metadata-schema", "contributing/adding-a-script"]
+          },
+          {
+            "group": "Site Generator",
+            "pages": ["site-generator/overview", "site-generator/build", "site-generator/dev-server", "site-generator/templates"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Shell script catalog with searchable GitHub Pages site",
+    "JSON metadata schema for each script (name, version, description, usage, requirements, platforms)",
+    "Static site generator (build_site.py) that validates metadata and renders HTML from templates",
+    "Live-reload dev server (serve_site.py) for local development",
+    "Manifest JSON endpoint (manifest.json) exposing all script metadata programmatically",
+    "Script download with curl/wget/PowerShell commands and SHA256 integrity verification",
+    "Batch file conversion: Markdown to LaTeX and LaTeX to Markdown via pandoc",
+    "GitHub Actions CI/CD pipeline for automated deployment to GitHub Pages"
+  ],
+  "publicApiSurface": [
+    "md-to-tex.sh -f <file|dir> [-o output]",
+    "tex-to-md.sh -f <file|dir> [-o output]",
+    "python3 tools/build_site.py [--check]",
+    "python3 tools/serve_site.py [--host] [--port] [--no-build] [--no-watch] [--poll-interval] [--reload-interval]",
+    "GET /manifest.json — machine-readable script catalog",
+    "GET /scripts/<id>/ — individual script detail page"
+  ]
+}

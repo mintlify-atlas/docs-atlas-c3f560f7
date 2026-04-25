@@ -1,0 +1,54 @@
+---
+title: "Script Catalog: Shell Utility Scripts Overview"
+description: "Browse all shell utility scripts in the Pisaucer toolbox. Each script is versioned, documented, and available for direct download from GitHub."
+---
+
+The Pisaucer toolbox is a curated collection of shell utility scripts designed to automate common conversion and processing tasks on Linux and macOS. Every script is independently versioned, carries its own metadata, and can be downloaded directly from the repository without cloning the entire project.
+
+## Available scripts
+
+Both scripts in the catalog fall under the `convert` category and share a common dependency on [pandoc](https://pandoc.org/), a universal document converter. They run on Linux and macOS and follow the same flag conventions for consistency.
+
+<CardGroup cols={2}>
+  <Card title="Markdown to LaTeX" icon="file-code" href="/scripts/md-to-tex">
+    Convert a single Markdown file or an entire directory of `.md` files to LaTeX `.tex` format using pandoc. Supports custom output filenames and batch directory processing.
+  </Card>
+  <Card title="LaTeX to Markdown" icon="file-lines" href="/scripts/tex-to-md">
+    Convert a single LaTeX file or an entire directory of `.tex` files to Markdown `.md` format using pandoc. Supports custom output filenames and batch directory processing.
+  </Card>
+</CardGroup>
+
+## Script summary
+
+| Script | Description | Category | Platforms | Requires |
+|---|---|---|---|---|
+| `md-to-tex.sh` | Convert Markdown to LaTeX using pandoc | convert | Linux, macOS | pandoc |
+| `tex-to-md.sh` | Convert LaTeX to Markdown using pandoc | convert | Linux, macOS | pandoc |
+
+## Download URLs
+
+Scripts are served directly from the GitHub repository. The URL pattern for every script is:
+
+```
+https://raw.githubusercontent.com/PiSaucer/toolbox/main/scripts/<filename>
+```
+
+For example:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/PiSaucer/toolbox/main/scripts/md-to-tex.sh" -o "md-to-tex.sh"
+```
+
+## Machine-readable manifest
+
+The GitHub Pages site publishes a `manifest.json` file at the root of the site that lists all available scripts in a stable, machine-readable format. You can use it to programmatically discover scripts, check versions, or verify checksums.
+
+```bash
+curl -fsSL "https://pisaucer.github.io/toolbox/manifest.json"
+```
+
+Each entry in the manifest includes the script `id`, `name`, `version`, `description`, `requirements`, `tags`, `platforms`, `category`, `download_url`, `source_url`, `page_url`, and a `sha256` checksum for integrity verification.
+
+<Note>
+  The manifest is regenerated on every push to `main`. Always fetch it fresh rather than caching it long-term to ensure you have the latest versions and checksums.
+</Note>

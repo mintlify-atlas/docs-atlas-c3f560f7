@@ -1,0 +1,54 @@
+---
+title: 'PiSaucer Toolbox: Shell Utility Script Collection'
+description: 'A personal catalog of shell utility scripts with JSON metadata, a searchable GitHub Pages site, and direct download links with SHA256 integrity verification.'
+---
+
+Toolbox is PiSaucer's personal collection of shell utility scripts, each described by a structured JSON metadata file and published to a searchable GitHub Pages catalog. Every script can be downloaded in a single command directly from GitHub and verified against a published SHA256 hash — no package manager required.
+
+## What's inside
+
+Each script in the toolbox is cataloged with a `metadata/*.json` file that follows the [script metadata schema](/contributing/metadata-schema). The schema captures everything a user or tool needs to discover, download, and run a script:
+
+| Field | Description |
+|---|---|
+| `name` / `id` | Human-readable name and stable URL identifier |
+| `version` | Semantic version of the script |
+| `description` / `long_description` | Short and detailed descriptions |
+| `usage` | One or more example invocations |
+| `requirements` | External dependencies (e.g. `pandoc`) |
+| `platforms` | Supported operating systems |
+| `tags` / `category` | Classification for search and filtering |
+
+## How the site is generated
+
+The `tools/build_site.py` script reads every `metadata/*.json` file, validates it against the JSON schema, computes a SHA256 hash of each script file, and writes a static GitHub Pages site to `site/`. The build also produces a machine-readable `manifest.json` at the site root that lists every script with its download URL, SHA256 hash, and page URL — making the catalog consumable by other tools and scripts.
+
+## Downloading scripts
+
+Scripts are served directly from the GitHub repository. No installer or registry is involved. You can use `curl`, `wget`, or PowerShell's `Invoke-WebRequest` to download any script. The SHA256 digest for each script is published on its catalog page so you can verify the file after downloading.
+
+## Current scripts
+
+The toolbox currently includes two conversion scripts, both in the `convert` category and both powered by [pandoc](https://pandoc.org):
+
+- **Markdown to TeX** (`md-to-tex.sh`) — Converts a Markdown file or a directory of Markdown files into LaTeX.
+- **TeX to Markdown** (`tex-to-md.sh`) — Converts a LaTeX file or a directory of LaTeX files into Markdown.
+
+Both scripts run on Linux and macOS and support single-file and batch-directory modes.
+
+## Explore the docs
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    Download and run your first script in under two minutes.
+  </Card>
+  <Card title="Browse all scripts" icon="grid-2" href="/scripts/overview">
+    See every script in the catalog with usage examples and download links.
+  </Card>
+  <Card title="Add a new script" icon="circle-plus" href="/contributing/adding-a-script">
+    Learn how to contribute a script with the correct metadata format.
+  </Card>
+  <Card title="Site generator" icon="hammer" href="/site-generator/overview">
+    Understand how build_site.py validates metadata and produces the static site.
+  </Card>
+</CardGroup>
